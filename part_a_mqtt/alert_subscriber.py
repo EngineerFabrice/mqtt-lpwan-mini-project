@@ -12,6 +12,10 @@ Every received reading is still written to evidence/logs/alert_subscriber.log
 (file only, not the console), as proof that this subscriber also receives every
 reading, while the console shows only alerts, as the brief asks.
 
+Lab Task 1: run with --topic factory/line3/+ to receive temperature AND humidity.
+The threshold logic is unchanged and applies to */temperature topics only; other
+readings (e.g. humidity in %RH) are logged as received, never compared with 90 C.
+
 Usage:
     python part_a_mqtt/alert_subscriber.py [--threshold 90.0] [--topic factory/+/temperature]
 """
@@ -44,10 +48,19 @@ def on_connect(client: mqtt.Client, userdata: dict, flags, reason_code, properti
         return
     log(SOURCE, f"connected to {config.BROKER_HOST}:{config.BROKER_PORT} "
                 f"as '{config.ALERT_CLIENT_ID}'")
-    client.subscribe([(userdata["topic"], config.QOS),
-                      (config.ALERT_STATUS_SUBSCRIPTION, config.QOS)])
-    log(SOURCE, f"subscribed to {userdata['topic']} and {config.ALERT_STATUS_SUBSCRIPTION} "
+    filters = subscription_filters(userdata["topic"])
+    client.subscribe([(f, config.QOS) for f in filters])
+    log(SOURCE, f"subscribed to {' and '.join(filters)} "
                 f"(QoS {config.QOS}), threshold {userdata['threshold']:.1f}")
+
+
+def subscription_filters(topic: str) -> list[str]:
+    """The main filter plus factory/+/status, unless the main filter already covers the
+    line-3 status topic (e.g. factory/line3/+): Mosquitto delivers one copy per matching
+    subscription, so overlapping filters would show the LWT twice."""
+    if mqtt.topic_matches_sub(topic, config.STATUS_TOPIC):
+        return [topic]
+    return [topic, config.ALERT_STATUS_SUBSCRIPTION]
 
 
 def handle_status(topic: str, payload: str, origin: str) -> None:
@@ -71,6 +84,12 @@ def on_message(client: mqtt.Client, userdata: dict, message: mqtt.MQTTMessage) -
         value = float(payload)
     except ValueError:
         log(SOURCE, f"ignored non-numeric payload '{payload}' on {message.topic}")
+        return
+
+    # The threshold is a temperature threshold: only */temperature topics are compared
+    # with it. Other measurements arriving via a wider filter (Lab Task 1) are logged.
+    if not message.topic.endswith("/temperature"):
+        log(SOURCE, f"rcvd  {message.topic} = {value:.1f} ({origin})", console=False)
         return
 
     if value > userdata["threshold"]:

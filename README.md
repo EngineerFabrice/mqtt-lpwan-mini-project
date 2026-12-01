@@ -81,6 +81,9 @@ every non-alert reading to its file (not the console) as proof it receives every
 Scripts can also be run by hand from the project root, e.g.
 `python part_a_mqtt/sensor_publisher.py --help`.
 
+**Lab Task 1** (second sensor): run the alert subscriber with
+`--topic factory/line3/+` and start `python part_a_mqtt/extensions/humidity_publisher.py`.
+
 ## Running Part B
 
 ```powershell

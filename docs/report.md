@@ -40,6 +40,8 @@ coverage, which the farm does not have, and does not charge a recurring fee for 
 | Evidence: normal operation, retained message on a late subscriber, LWT on ungraceful disconnect | §2.4, `evidence/logs/`, `evidence/screenshots/` |
 | Part B script with comparison table | `part_b_link_budget/link_budget_compare.py`, output in `evidence/outputs/part_b_output.txt` |
 | Justification against the numbers and the Section 4.3 axes | §3.6 |
+| Lab Task 1 (humidity sensor, `factory/line3/+`) | §2.6 |
+| Lab Task 4 (shipping container, written answer) | §3.8 |
 | Lab Task 5 (5G RedCap) and Lab Task 6 (path-loss exponent) | §3.7 |
 
 ---
@@ -105,21 +107,72 @@ python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.
 
 ### 2.4 Evidence
 
-> **[EVIDENCE TO ADD]** marks where the recorded logs and screenshots go. Paste a short excerpt
-> (5–10 lines) from the named log under each heading, and reference the screenshot file.
+All excerpts below are copied unedited from `evidence/logs/`; `...` marks omitted lines.
+**[EVIDENCE TO ADD]** marks evidence that had not been recorded when this version was written.
 
 #### Normal operation (procedure step 8)
 
 Both subscribers receive every reading from a single publish. Only the alert subscriber reacts,
 and only when a value is above 90 °C.
 
-> **[EVIDENCE TO ADD]** excerpt from `evidence/logs/dashboard_subscriber.log` and
-> `evidence/logs/alert_subscriber.log` covering the same readings, including at least one
-> `ALERT` line. Screenshot: `evidence/screenshots/partA_normal_operation.png`.
+Recorded run on 1 December 2026, started with `run_demo.ps1 -ClearRetained -ClearLogs`: the
+subscribers started first (16:06:13 and 16:06:14), then the publisher (16:06:16).
 
-What to look for: the same value appears at the same second in the dashboard log
-(`[LIVE] TEMPERATURE 93.5 C`) and in the alert log (`ALERT factory/line3/temperature = 93.5`).
-Readings at or below 90 °C appear in the alert log only as `ok` lines, never on its console.
+`evidence/logs/sensor_publisher.log`:
+
+```text
+2026-12-01 16:06:16.616 [sensor] LWT registered: 'offline' -> factory/line3/status (QoS 1, retain=True)
+2026-12-01 16:06:16.640 [sensor] connected to localhost:1883 as 'line3-temp-sensor' (keep-alive 10 s)
+2026-12-01 16:06:16.640 [sensor] published 'online' to factory/line3/status (retain=True)
+2026-12-01 16:06:16.644 [sensor] #1 published 92.0 to factory/line3/temperature (QoS 1, retain=True, mid=2)
+2026-12-01 16:06:21.662 [sensor] #2 published 84.2 to factory/line3/temperature (QoS 1, retain=True, mid=3)
+...
+2026-12-01 16:06:36.676 [sensor] #5 published 92.7 to factory/line3/temperature (QoS 1, retain=True, mid=6)
+2026-12-01 16:06:41.678 [sensor] #6 published 89.8 to factory/line3/temperature (QoS 1, retain=True, mid=7)
+```
+
+`evidence/logs/dashboard_subscriber.log` (every event, timestamped):
+
+```text
+2026-12-01 16:06:14.012 [dashboard] subscribed to factory/line3/temperature (QoS 1), factory/line3/status (QoS 1)
+2026-12-01 16:06:16.640 [dashboard] [LIVE]     STATUS      ONLINE   (topic factory/line3/status, QoS 1)
+2026-12-01 16:06:16.644 [dashboard] [LIVE]     TEMPERATURE 92.0 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:06:21.645 [dashboard] [LIVE]     TEMPERATURE 84.2 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:06:26.665 [dashboard] [LIVE]     TEMPERATURE 65.7 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:06:31.675 [dashboard] [LIVE]     TEMPERATURE 70.3 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:06:36.676 [dashboard] [LIVE]     TEMPERATURE 92.7 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:06:41.678 [dashboard] [LIVE]     TEMPERATURE 89.8 C   (topic factory/line3/temperature, QoS 1)
+```
+
+`evidence/logs/alert_subscriber.log`. The `ALERT` lines are the only ones printed on the console;
+`ok` lines are written to the file only, as proof that every reading arrived:
+
+```text
+2026-12-01 16:06:14.703 [alert] subscribed to factory/+/temperature and factory/+/status (QoS 1), threshold 90.0
+2026-12-01 16:06:16.644 [alert] ALERT factory/line3/temperature = 92.0 exceeds threshold 90.0 (live)
+2026-12-01 16:06:21.645 [alert] ok    factory/line3/temperature = 84.2 (live)
+2026-12-01 16:06:26.665 [alert] ok    factory/line3/temperature = 65.7 (live)
+2026-12-01 16:06:31.675 [alert] ok    factory/line3/temperature = 70.3 (live)
+2026-12-01 16:06:36.676 [alert] ALERT factory/line3/temperature = 92.7 exceeds threshold 90.0 (live)
+2026-12-01 16:06:41.678 [alert] ok    factory/line3/temperature = 89.8 (live)
+```
+
+Each reading reaches both subscribers in the same millisecond. Reading #6 (89.8 °C) is just
+below the threshold and correctly raises no alert.
+
+**Whole run (16:06:16 to 16:17:52):**
+
+| Check | Result |
+|---|---|
+| Readings published | 140 |
+| Received by `dashboard_subscriber.py` | 140 |
+| Received by `alert_subscriber.py` | 140 |
+| Readings above 90 °C | 25 |
+| `ALERT` lines | 25, all above 90 °C; no reading above 90 °C missed |
+| Readings in range | 60.0 to 94.9 °C, within the 60–95 °C range of the brief |
+
+> **[EVIDENCE TO ADD]** Screenshot: `evidence/screenshots/partA_normal_operation.png`
+> (the three terminal windows side by side).
 
 #### Retained message on a late subscriber (procedure step 9)
 
@@ -180,6 +233,46 @@ It is one more subscriber on `factory/#`, and it does not change the required sc
 - **One client ID per connection.** The broker allows one connection per client ID. Two clients
   with the same ID keep disconnecting each other. We hit this with two copies of the web
   dashboard, so each dashboard instance now generates a unique ID.
+
+### 2.6 Lab Task 1: second sensor and the `factory/line3/+` filter
+
+A second publisher, `part_a_mqtt/extensions/humidity_publisher.py` (client
+`line3-humidity-sensor`), sends 30–80 %RH to `factory/line3/humidity` every 5 s at QoS 1. The
+alert subscriber is started with the wider filter, and no other code needs to change:
+
+```powershell
+python part_a_mqtt/alert_subscriber.py --topic factory/line3/+
+python part_a_mqtt/extensions/humidity_publisher.py
+```
+
+- **Threshold logic unchanged.** The 90 °C threshold is compared only with `*/temperature`
+  topics. Humidity is received and logged, but never compared with a temperature threshold:
+  95 %RH would otherwise have raised a false "ALERT".
+- **No duplicate status.** `factory/line3/+` already matches `factory/line3/status`. Mosquitto 2
+  delivers one copy per matching subscription, so the subscriber does not add the separate
+  `factory/+/status` filter in this mode. Otherwise the Last Will would arrive twice.
+- **No Last Will on the humidity sensor.** `factory/line3/status` belongs to the temperature
+  sensor, and a second Last Will on that topic would make one sensor's crash look like the
+  other's.
+
+Test run on a separate broker instance (port 1884, so the recorded demo on 1883 was not
+disturbed), from the alert subscriber's log:
+
+```text
+2026-12-01 16:19:53.202 [alert] subscribed to factory/line3/+ (QoS 1), threshold 90.0
+2026-12-01 16:19:55.199 [alert] rcvd  factory/line3/humidity = 75.9 (live)
+2026-12-01 16:19:55.213 [alert] status factory/line3 = online (live)
+2026-12-01 16:19:55.213 [alert] ok    factory/line3/temperature = 61.6 (live)
+2026-12-01 16:19:56.202 [alert] rcvd  factory/line3/humidity = 53.5 (live)
+2026-12-01 16:19:56.216 [alert] ok    factory/line3/temperature = 84.9 (live)
+...
+2026-12-01 16:20:01.236 [alert] rcvd  factory/line3/humidity = 53.1 (live)
+2026-12-01 16:20:01.237 [alert] ok    factory/line3/temperature = 89.7 (live)
+```
+
+One subscription delivers both measurements and the status of line 3. All 8 humidity and 8
+temperature readings arrived. The alert path for temperatures above 90 °C, and the guarantee
+that humidity never alerts, are covered by `tests/test_alert_subscriber.py`.
 
 ---
 
@@ -300,7 +393,48 @@ technologies face the same path loss, **the ranking by margin never changes**, a
 still closes the link at n = 4.0. The recommendation is therefore not sensitive to this
 assumption: it rests on infrastructure ownership and cost, which do not depend on n.
 
-### 3.8 Limitations
+### 3.8 Lab Task 4: fleet-tracked shipping container (written answer)
+
+**Scenario** (Section 4.3, scenario 2). A container needs periodic location updates, ideally with
+shock and temperature telemetry, across a multi-country journey by truck, rail and open ocean.
+At sea there is no terrestrial cellular coverage at all.
+
+**Recommended design.** Follow the unit's reasoning and combine technologies rather than pick
+one:
+
+| Leg | Technology | Why (Section 4.3 axes) |
+|---|---|---|
+| Truck and rail, across borders | **LTE-M** (or **5G RedCap** where deployed) | full cellular mobility and handover; roaming agreements across countries and carriers; low-to-moderate data rate is enough for location and telemetry |
+| Ocean crossing | **NB-IoT-class satellite IoT / NTN** messaging (3GPP Rel-17 non-terrestrial networks, Section 4.5) | the only link available where no tower exists; low-rate messaging suits periodic position reports |
+| Ruled out | LoRaWAN, short-range radios | no gateways along a global route; limited mobility; no handover |
+
+**Why a single-distance link budget cannot justify this choice.** Part B worked because the farm
+has one fixed geometry: stationary sensors, a known maximum distance of 8 km, and one terrestrial
+path-loss model. None of that holds for a container:
+
+1. **There is no single distance.** The container moves continuously. Its distance to the
+   nearest cell varies from metres in a port to "no cell at all" mid-ocean. A margin at one
+   distance says nothing about coverage along the route.
+2. **At sea there is no terrestrial base station at any distance,** so a terrestrial link budget
+   is undefined there. Even a huge margin for LTE-M is meaningless without a tower.
+3. **The satellite leg needs a different model.** The step-12 model (log-distance, n = 3.5 from
+   a 1 km reference over rural ground) describes a terrestrial path. A satellite link is
+   essentially free-space propagation over hundreds of km (LEO) to about 36,000 km (GEO). It
+   depends on satellite antenna gain, elevation angle, Doppler shift and extended timing advance.
+   Each segment needs its own budget.
+4. **The deciding axes are not in a link budget.**
+   - Mobility and handover, roaming across carriers, and coverage availability over time
+     (including satellite pass windows for LEO) decide this case.
+   - Infrastructure is carrier- and satellite-operator-provided, so cost per device is a
+     subscription. That is acceptable for one high-value asset, unlike 200 cheap farm sensors.
+5. **Energy depends on which link is in use,** so a single battery estimate is wrong too.
+   Satellite transmissions cost more energy per message than terrestrial ones. The truck leg may
+   even supply vehicle power.
+
+Coverage *availability along the route* and *mobility*, not coverage *margin at a distance*,
+are what justify LTE-M/RedCap plus satellite IoT here.
+
+### 3.9 Limitations
 
 - **The battery result for LTE-M depends on our current assumption.** With the nRF9160's Cat-M1
   average current (~115 mA) instead of 250 mA, LTE-M would last about 11 years and would no longer
@@ -311,14 +445,14 @@ assumption: it rests on infrastructure ownership and cost, which do not depend o
 - **A single-distance, single-exponent link budget ignores** shadowing, fading margins, antenna
   gains and gateway placement. Real LoRaWAN coverage depends entirely on where the farm puts its
   gateways.
-- **Not completed for lack of time:** Lab Tasks 1–4 (second sensor, QoS 0/2 comparison, an
-  unreliable network, the shipping-container scenario).
+- **Not completed for lack of time:** Lab Tasks 2 and 3 (QoS 0/2 comparison, unreliable
+  network). Lab Task 1 is in §2.6, Lab Task 4 in §3.8, Lab Tasks 5 and 6 in §3.7.
 
 ---
 
 ## 4. Testing and reproducibility
 
-- **50 automated tests** (`pytest`):
+- **56 automated tests** (`pytest`):
   - The Part B formulas are checked against values worked out by hand, including the LoRa time on
     air (1,482.752 ms for 25 bytes at SF12, and a second known SF7 case).
   - The ranking and recommendation are checked against the brief's Expected Observations.

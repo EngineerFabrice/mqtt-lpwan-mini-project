@@ -45,6 +45,13 @@ PUBLISH_INTERVAL_S = 5.0
 TEMP_MIN = 60.0
 TEMP_MAX = 95.0
 
+# --- Lab Task 1: second sensor on the same line -------------------------------
+HUMIDITY_TOPIC = "factory/line3/humidity"
+HUMIDITY_CLIENT_ID = "line3-humidity-sensor"
+HUMIDITY_MIN = 30.0   # %RH
+HUMIDITY_MAX = 80.0
+LINE3_SUBSCRIPTION = "factory/line3/+"  # every measurement (and status) of line 3
+
 # --- Subscribers --------------------------------------------------------------
 DASHBOARD_CLIENT_ID = "line3-dashboard"
 ALERT_CLIENT_ID = "factory-alert-service"
