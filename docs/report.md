@@ -41,6 +41,7 @@ coverage, which the farm does not have, and does not charge a recurring fee for 
 | Part B script with comparison table | `part_b_link_budget/link_budget_compare.py`, output in `evidence/outputs/part_b_output.txt` |
 | Justification against the numbers and the Section 4.3 axes | §3.6 |
 | Lab Task 1 (humidity sensor, `factory/line3/+`) | §2.6 |
+| Lab Tasks 2 and 3 (QoS under a crash, under an outage) | §2.7 |
 | Lab Task 4 (shipping container, written answer) | §3.8 |
 | Lab Task 5 (5G RedCap) and Lab Task 6 (path-loss exponent) | §3.7 |
 
@@ -328,6 +329,55 @@ One subscription delivers both measurements and the status of line 3. All 8 humi
 temperature readings arrived. The alert path for temperatures above 90 °C, and the guarantee
 that humidity never alerts, are covered by `tests/test_alert_subscriber.py`.
 
+### 2.7 Lab Tasks 2 and 3: QoS under a crash and under an outage
+
+`part_a_mqtt/extensions/qos_experiments.py` automates both tasks. It runs its **own** Mosquitto
+instance on port 1884, because Task 3 has to kill the broker, and the demo broker on 1883 must
+not be touched. The publisher under test is the real `sensor_publisher.py` with
+`--qos 0|1|2`. A counting subscriber uses the same QoS, and leftover retained messages are cleared
+before every trial. Measured on 1 December 2026, 10 trials per case; full output in
+`evidence/outputs/lab_tasks_2_3.txt`.
+
+**Lab Task 2: the reading sent just before an ungraceful disconnect**
+
+| QoS | A. `sensor_publisher.py` hard-killed right after it logs a reading | B. client crashes immediately after `publish()` | B. client crashes 50 ms after `publish()` |
+|---|---:|---:|---:|
+| 0 | 10/10 | 3/10 | 10/10 |
+| 1 | 10/10 | 4/10 | 10/10 |
+| 2 | 10/10 | **0/10** | 10/10 |
+
+- **A:** by the time the publisher logs a reading, the packet is already in the operating system's
+  TCP buffer. The OS delivers it even though the process is killed, so the final reading arrived
+  at every QoS.
+- **B, immediate crash:** `publish()` only queues the message for paho's network thread. If the
+  process dies first, the message is lost **at any QoS**. QoS retries (re-sending a PUBLISH until
+  it is acknowledged) need a living client with its session, and a crashed client with a clean
+  session cannot retry. **QoS 2 lost every message.** MQTT 3.1.1 lets the broker forward a QoS 2
+  message only once the exactly-once handshake has gone far enough, and Mosquitto forwards it on
+  the publisher's PUBREL. A publisher that crashes mid-handshake never sends PUBREL, so the
+  message is never delivered.
+- **Conclusion:** QoS protects delivery *between* live endpoints. It cannot save a reading that a
+  crashing device never sent. That is why the LWT matters: it turns the crash itself into a
+  delivered `offline` event.
+
+**Lab Task 3: unreliable network (broker killed 5 s into a 40-reading run at 0.5 s intervals,
+restarted 3 s later)**
+
+| QoS | Published | Received | Lost | Deliveries incl. duplicates |
+|---|---:|---:|---:|---:|
+| 0 | 40 | 34 | **6** | 34 |
+| 1 | 40 | 40 | **0** | 40 |
+
+- **QoS 0:** a reading published while the connection is down is simply dropped
+  (fire-and-forget). 6 readings match the 3 s outage plus the reconnect time at 0.5 s per
+  reading.
+- **QoS 1:** paho keeps unacknowledged QoS 1 messages and sends them after reconnecting, so
+  nothing was lost. No duplicates arrived in this run, though at-least-once delivery allows them.
+- **Caveat:** both clients use clean sessions, and the broker runs without persistence. QoS 1
+  worked here because the subscriber reconnected before the publisher's queued messages were
+  flushed. A subscriber that came back later would have missed them. A persistent subscriber
+  session (`clean_session=False`) plus broker persistence is the robust design for a real outage.
+
 ---
 
 ## 3. Part B — LPWAN link-budget comparison
@@ -499,25 +549,61 @@ are what justify LTE-M/RedCap plus satellite IoT here.
 - **A single-distance, single-exponent link budget ignores** shadowing, fading margins, antenna
   gains and gateway placement. Real LoRaWAN coverage depends entirely on where the farm puts its
   gateways.
-- **Not completed for lack of time:** Lab Tasks 2 and 3 (QoS 0/2 comparison, unreliable
-  network). Lab Task 1 is in §2.6, Lab Task 4 in §3.8, Lab Tasks 5 and 6 in §3.7.
+- All six Lab Tasks are covered: Lab Task 1 in §2.6, Lab Tasks 2–3 in §2.7, Lab Task 4 in §3.8,
+  Lab Tasks 5–6 in §3.7.
 
 ---
 
 ## 4. Testing and reproducibility
 
-- **56 automated tests** (`pytest`):
+- **57 automated tests** (`pytest`): 56 unit tests plus 1 end-to-end MQTT test.
   - The Part B formulas are checked against values worked out by hand, including the LoRa time on
     air (1,482.752 ms for 25 bytes at SF12, and a second known SF7 case).
   - The ranking and recommendation are checked against the brief's Expected Observations.
-  - The dashboard's message handling and web API are tested as well.
-- **Part B output** is regenerated with
-  `python part_b_link_budget/link_budget_compare.py --redcap --sweep`. It writes the text output,
-  a CSV and three charts to `evidence/outputs/`.
+  - The alert subscriber's routing is tested, including Lab Task 1.
+  - The dashboard's message handling and web API are tested.
+- **End-to-end test** (`tests/test_integration_mqtt.py`): it runs the three real Part A scripts
+  against a real broker and checks fan-out to both subscribers, no LWT on a clean exit, retained
+  delivery to a late subscriber, and the LWT reaching both subscribers after a hard kill. It
+  runs only when `RUN_MQTT_INTEGRATION=1`, so a local `pytest` never publishes to a demo broker.
+- **Continuous integration:** GitHub Actions (`.github/workflows/ci.yml`) installs Mosquitto on
+  Ubuntu and runs all 57 tests and the Part B command line on every push.
+- **Regenerating outputs:**
+  - Part B: `python part_b_link_budget/link_budget_compare.py --redcap --sweep` (text, CSV and three
+    charts in `evidence/outputs/`).
+  - Lab Tasks 2–3: `python part_a_mqtt/extensions/qos_experiments.py`.
 - **Pinned versions:** Python 3.12, paho-mqtt 2.2.0, NumPy 2.5.5, Matplotlib 3.11.2,
   Flask 3.1.3, pytest 9.2.0.
 
-## 5. References
+## 5. Final checklist
+
+**Done**
+
+| Item | Where |
+|---|---|
+| Three Part A scripts with topics, QoS 1, retained messages and LWT exactly as in procedure steps 3–7 | `part_a_mqtt/` |
+| Evidence of normal operation, the retained message on a late subscriber and the LWT on an ungraceful disconnect, from one recorded run, cross-checked across the three logs | §2.4, `evidence/logs/`, `evidence/screenshots/partA_*.png` |
+| Control: a clean disconnect sends no LWT | §2.4, `partA_clean_disconnect.png` |
+| Part B script: MCL, path loss, margins, battery life, comparison table | `part_b_link_budget/`, §3.4 |
+| Justification against the numbers and all six Section 4.3 axes | §3.6 |
+| Assumptions documented with sources and confidence levels | `part_b_link_budget/assumptions.md` |
+| Lab Tasks 1–6 | §2.6, §2.7, §3.7, §3.8 |
+| Results checked against every Expected Observation | §3.5 (Part B), §2.4 (Part A) |
+| Tests, end-to-end MQTT test, CI | §4 |
+| Optional web dashboard | `part_a_mqtt/web_dashboard/`, §2.4 |
+
+**Not done or open**
+
+| Item | Status |
+|---|---|
+| LWT through the **keep-alive timeout** (no socket close, e.g. a pulled network cable) | Explained (§2.5), not demonstrated. On Windows a killed process always closes its socket, so the LWT arrived in 8 ms instead of about 15 s. |
+| Some datasheet values | The SX1262 transmit current at +14 dBm and the 3GPP TR 36.888 / 38.875 figures are cited but were not checked against the original documents (marked in `assumptions.md`). They do not affect the recommendation. |
+| Battery model | No self-discharge, MCU energy or LoRaWAN receive windows (§3.9). LTE-M's place as shortest-lived depends on its assumed current. |
+| Lab Task 4 | Written analysis only; no second link-budget calculation for the satellite leg. |
+| Lab Tasks 2–3 | One measured run of 10 trials per case. The "crash immediately" counts vary between runs by nature. |
+| PDF version of this report | Not produced here; this Markdown converts directly. |
+
+## 6. References
 
 - CE80762 *Mobile Communications*, Unit 4 lecture notes, Sections 4.2–4.4, and *Mini Projects*,
   Mini Project 4.1 (course materials, not included in the repository).

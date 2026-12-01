@@ -1,16 +1,20 @@
 # Mini Project 4.1 — MQTT Publish/Subscribe and LPWAN Link-Budget Comparison
 
-CE80762 Mobile Communications, Unit 4.
+[![CI](https://github.com/EngineerFabrice/mqtt-lpwan-mini-project/actions/workflows/ci.yml/badge.svg)](https://github.com/EngineerFabrice/mqtt-lpwan-mini-project/actions/workflows/ci.yml)
 
-- **Part A** — an MQTT system (one sensor publisher, a dashboard subscriber, an alert subscriber)
-  demonstrating topics, QoS 1, a retained message and a Last Will and Testament (LWT).
-- **Part B** — a link-budget and battery-life comparison of NB-IoT, LTE-M and LoRaWAN for a
-  200-sensor farm deployment, with a justified technology recommendation.
+**CE80762 Mobile Communications, Unit 4 · Group 3 · UR-CST**
 
-Assignment brief: `docs/reference/MC_MP_Unit4.pdf` (Mini Project 4.1).
-Theory: `docs/reference/Unit4_MC.pdf` (Sections 4.2–4.4).
+- **Part A:** an MQTT system with one sensor publisher, a dashboard subscriber and an alert
+  subscriber. It demonstrates topics and wildcards, QoS 1, a retained message and a Last Will and
+  Testament (LWT).
+- **Part B:** a link-budget and battery-life comparison of NB-IoT, LTE-M and LoRaWAN for
+  200 farm sensors at 8 km. **Recommendation: LoRaWAN (SF12).**
 
-> The brief and lecture notes are course materials and are not included in this repository.
+The full write-up, with recorded evidence, results and justification, is
+**[`docs/report.md`](docs/report.md)**.
+
+> The brief (Mini Project 4.1) and lecture notes (Unit 4, Sections 4.2–4.4) are course materials
+> and are not included in this repository.
 
 ## Team — Group 3
 
@@ -25,70 +29,47 @@ Theory: `docs/reference/Unit4_MC.pdf` (Sections 4.2–4.4).
 | Joseph MUGISHA | Member |
 | Pacifique CYUZUZO | Member |
 
-The full write-up is in [`docs/report.md`](docs/report.md).
+## Quick start (Windows, PowerShell)
 
-## Requirements
-
-- Windows 10/11, PowerShell
-- Python 3.12
-- Mosquitto 2.x running locally on port 1883 (tested with 2.1.4 as a Windows service)
-
-## Setup
+Requirements: Python 3.12, and Mosquitto 2.x running on `localhost:1883` (tested with 2.1.4 as a
+Windows service).
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
+.\scripts\run_demo.ps1 -ClearRetained -ClearLogs                     # Part A demo (3 windows)
+python part_b_link_budget/link_budget_compare.py --redcap --sweep   # Part B tables + charts
+pytest                                                              # tests
 ```
 
-Check the broker:
+## Part A — MQTT
 
-```powershell
-# window 1
-& "C:\Program Files\mosquitto\mosquitto_sub.exe" -h localhost -t "setup/check" -v
-# window 2
-& "C:\Program Files\mosquitto\mosquitto_pub.exe" -h localhost -t "setup/check" -m "hello"
-```
+`run_demo.ps1` opens the three scripts in separate windows, subscribers first. Each script also
+appends its output to `evidence/logs/<script>.log`.
 
-## Project layout
-
-```
-part_a_mqtt/          Part A scripts (MQTT); web_dashboard/ = optional browser view
-part_b_link_budget/   Part B script and documented assumptions
-tests/                pytest tests for the Part B calculations
-scripts/              PowerShell helpers for the demo
-evidence/             console logs, screenshots and generated tables/charts
-docs/                 reference PDFs, demo guide and the report
-```
-
-## Running Part A
-
-One command opens the three scripts in separate windows, subscribers first:
-
-```powershell
-.\scripts\run_demo.ps1 -ClearRetained -ClearLogs
-```
-
-| Demo | What to do | What you see |
+| Procedure step | What to do | What you see |
 |---|---|---|
-| Normal operation (step 8) | nothing | Dashboard prints every reading; the alert window prints only `ALERT` lines (> 90.0) |
-| Retained message (step 9) | Ctrl+C in the Dashboard window, then run `& '.venv\Scripts\python.exe' 'part_a_mqtt\dashboard_subscriber.py'` in it | `[RETAINED]` latest temperature and status appear immediately |
-| LWT (step 10) | `.\scripts\kill_publisher.ps1` | Dashboard shows `STATUS OFFLINE` and the alert window shows `ALERT factory/line3 sensor OFFLINE`, both published by the broker |
+| 8. Normal operation | nothing | the dashboard prints every reading; the alert window prints only `ALERT` lines (above 90.0 °C) |
+| 9. Retained message | Ctrl+C in the Dashboard window, then type `& '.venv\Scripts\python.exe' 'part_a_mqtt\dashboard_subscriber.py'` there | the latest temperature and status appear immediately, marked `[RETAINED]` |
+| 10. Last Will | `.\scripts\kill_publisher.ps1` | `STATUS OFFLINE` in the dashboard and `ALERT factory/line3 sensor OFFLINE` in the alert window, both published by the broker |
 
-Each script appends its output to `evidence/logs/<script>.log`. The alert subscriber also logs
-every non-alert reading to its file (not the console) as proof it receives every reading.
+| Script | Role |
+|---|---|
+| `part_a_mqtt/sensor_publisher.py` | client `line3-temp-sensor`; LWT `offline` (QoS 1, retained); retained `online`; a 60–95 °C reading every 5 s at QoS 1, retained. Options: `--qos`, `--interval`, `--count`, `--retain-first-only` |
+| `part_a_mqtt/dashboard_subscriber.py` | temperature + status at QoS 1; one timestamped line per event, `[LIVE]` or `[RETAINED]` |
+| `part_a_mqtt/alert_subscriber.py` | `factory/+/temperature` + `factory/+/status`; `ALERT` above the threshold or on `offline`. Options: `--threshold`, `--topic` |
+| `part_a_mqtt/config.py` | every shared value (topics, QoS, interval, threshold); broker via `MQTT_HOST` / `MQTT_PORT` |
 
-Scripts can also be run by hand from the project root, e.g.
-`python part_a_mqtt/sensor_publisher.py --help`.
+**Recorded evidence:** `evidence/logs/` and `evidence/screenshots/partA_*.png`, explained in
+report §2.4.
 
-**Lab Task 1** (second sensor): run the alert subscriber with
-`--topic factory/line3/+` and start `python part_a_mqtt/extensions/humidity_publisher.py`.
-
-## Running Part B
+## Part B — LPWAN link budget
 
 ```powershell
-python part_b_link_budget/link_budget_compare.py              # NB-IoT, LTE-M, LoRaWAN
-python part_b_link_budget/link_budget_compare.py --redcap --sweep   # + 5G RedCap, n sweep
+python part_b_link_budget/link_budget_compare.py                   # NB-IoT, LTE-M, LoRaWAN
+python part_b_link_budget/link_budget_compare.py --redcap --sweep  # + 5G RedCap, n = 2.5..4.0
 ```
 
 | Option | Meaning |
@@ -98,49 +79,77 @@ python part_b_link_budget/link_budget_compare.py --redcap --sweep   # + 5G RedCa
 | `--out DIR` | output folder (default `evidence/outputs`) |
 | `--no-save` | print only |
 
-Outputs in `evidence/outputs/` (ready to copy into the report or slides):
+Outputs in `evidence/outputs/`, ready to copy into the report or slides:
+- `part_b_output.txt`: every table, in valid Markdown
+- `part_b_results.csv`: all the numbers
+- `chart_coverage_margin.png`, `chart_battery_life.png`, `chart_margin_vs_n.png`
 
-| File | Content |
-|---|---|
-| `part_b_output.txt` | full console output; every table is valid Markdown |
-| `part_b_results.csv` | one row per technology, all numbers |
-| `chart_coverage_margin.png` | margin at 8 km per technology |
-| `chart_battery_life.png` | battery life with the 5-year target line |
-| `chart_margin_vs_n.png` | margin vs path-loss exponent (needs `--sweep`) |
+The currents and active times are assumptions, because the brief does not give them. Each one is
+documented with its source and a confidence level in
+[`part_b_link_budget/assumptions.md`](part_b_link_budget/assumptions.md).
 
-Every current, time and sleep value is an assumption documented with sources and confidence in
-`part_b_link_budget/assumptions.md`.
+## Lab Tasks
+
+| Task | How | Report |
+|---|---|---|
+| 1. Humidity sensor + `factory/line3/+` | `python part_a_mqtt/alert_subscriber.py --topic factory/line3/+` and `python part_a_mqtt/extensions/humidity_publisher.py` | §2.6 |
+| 2. Ungraceful disconnect at QoS 0 / 2 | `python part_a_mqtt/extensions/qos_experiments.py` (uses its own broker on port 1884) | §2.7 |
+| 3. Unreliable network, QoS 0 vs 1 | same script; results in `evidence/outputs/lab_tasks_2_3.txt` | §2.7 |
+| 4. Shipping container | written answer | §3.8 |
+| 5. 5G RedCap | `link_budget_compare.py --redcap` | §3.7 |
+| 6. Path-loss exponent sweep | `link_budget_compare.py --sweep` | §3.7 |
 
 ## Web dashboard (optional extra)
 
-A browser view of both parts, in `part_a_mqtt/web_dashboard/`. It does not change the
-required scripts: it is one more MQTT subscriber (`factory/#`) and reuses `config.py` and
-the Part B functions in `link_budget_compare.py`. It works offline (Chart.js is vendored).
+A browser view of both parts. It is one more MQTT subscriber on `factory/#`: it does not change
+the required scripts, and it reuses `config.py` and the Part B functions. It works offline,
+because Chart.js is included in the repository.
 
 ```powershell
-.\scripts\run_dashboard.ps1                    # or: python part_a_mqtt/web_dashboard/app.py
-# -> http://localhost:5000
+.\scripts\run_dashboard.ps1        # or: python part_a_mqtt/web_dashboard/app.py  ->  http://localhost:5000
 ```
 
-| Page | Shows |
-|---|---|
-| **Live Monitor** `/` | broker connection, sensor ONLINE/OFFLINE (toast when the LWT arrives), gauge, last 60 readings with the 90 C threshold, KPIs, alerts, event log with RETAINED badges, and a panel mapping the view to procedure steps 8-10 |
-| **LPWAN Comparison** `/lpwan` | scenario, results table with pass/fail, MCL and path-loss formulas, margin and battery charts, slider for n (Lab Task 6), RedCap toggle (Lab Task 5), recommendation with the six Section 4.3 axes |
+- **Live Monitor:** sensor ONLINE/OFFLINE with a notification when the LWT arrives, gauge, last
+  60 readings, alerts, event log with RETAINED badges, and the mapping to steps 8–10.
+- **LPWAN Comparison:** results with pass/fail, formulas, charts, a slider for n, a RedCap toggle,
+  and the Section 4.3 decision matrix.
+- **Screenshots:** `evidence/screenshots/dashboard_*.png`.
 
-Opening the Live Monitor subscribes again, so the broker re-sends the retained temperature and
-status, which appear labelled *restored from retained message* (step 9).
-`/lpwan?n=4.0&redcap=1&theme=dark` opens a specific view. Screenshots:
-`evidence/screenshots/dashboard_*.png`.
-
-## Tests
+## Tests and CI
 
 ```powershell
-pytest
+pytest                                   # 56 unit tests; the MQTT end-to-end test is skipped
+$env:RUN_MQTT_INTEGRATION = "1"; pytest  # also runs the end-to-end test against MQTT_HOST:MQTT_PORT
 ```
 
-## Deliverables checklist
+**GitHub Actions** (`.github/workflows/ci.yml`) runs on every push:
+- it installs Mosquitto on Ubuntu;
+- it runs all tests, including the end-to-end test of the three Part A scripts (fan-out,
+  retained message, Last Will);
+- it runs the Part B command line.
 
-- [ ] `sensor_publisher.py`, `dashboard_subscriber.py`, `alert_subscriber.py`
-- [ ] Evidence: normal operation, retained message on a late subscriber, LWT on ungraceful disconnect
-- [ ] `link_budget_compare.py` with comparison table
-- [ ] Justification paragraph against the numbers and the Section 4.3 decision axes (`docs/report.md`)
+## Project layout
+
+```
+part_a_mqtt/            the three required scripts and config.py
+  extensions/           Lab Task 1 humidity publisher, Lab Tasks 2-3 QoS experiments
+  web_dashboard/        optional Flask dashboard
+part_b_link_budget/     link_budget_compare.py, lpwan_model.py, assumptions.md
+tests/                  unit tests (Part B maths, alert routing, dashboard) + MQTT end-to-end test
+scripts/                run_demo.ps1, kill_publisher.ps1, run_dashboard.ps1
+evidence/               logs/, screenshots/, outputs/ (recorded run and generated results)
+docs/report.md          the report
+```
+
+## Deliverables
+
+| Brief deliverable | Status | Where |
+|---|---|---|
+| Three Part A scripts | Done | `part_a_mqtt/` |
+| Evidence: normal operation | Done | `partA_normal_operation.png`, logs, report §2.4 |
+| Evidence: retained message on a late subscriber | Done | `partA_retained_restart.png`, report §2.4 |
+| Evidence: LWT on an ungraceful disconnect | Done | `partA_lwt.png` (plus `partA_clean_disconnect.png`), report §2.4 |
+| Part B script with comparison table | Done | `link_budget_compare.py`, `evidence/outputs/part_b_output.txt` |
+| Justification against the numbers and the Section 4.3 axes | Done | report §3.6 |
+
+The complete Done / Not done checklist is in report §5.
