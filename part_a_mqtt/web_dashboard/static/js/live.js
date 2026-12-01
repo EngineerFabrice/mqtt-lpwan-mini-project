@@ -21,15 +21,38 @@
     return cssVar("--ok-fill");
   }
 
+  // Tick across the arc at the real threshold position (90 sits at 80 % of 50-100).
+  const thresholdTick = {
+    id: "thresholdTick",
+    afterDatasetsDraw(chart) {
+      const arc = chart.getDatasetMeta(0).data[0];
+      if (!arc || !state) return;
+      const f = (state.config.threshold - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN);
+      const a = Math.PI + f * Math.PI; // arc runs from 9 o'clock (pi) over the top to 3 o'clock
+      const { x, y, innerRadius, outerRadius } = arc;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = cssVar("--text");
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x + (innerRadius - 5) * Math.cos(a), y + (innerRadius - 5) * Math.sin(a));
+      ctx.lineTo(x + (outerRadius + 5) * Math.cos(a), y + (outerRadius + 5) * Math.sin(a));
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
   const gauge = new Chart($("gauge"), {
     type: "doughnut",
     data: { datasets: [{ data: [0, 1], backgroundColor: [cssVar("--border"), cssVar("--surface-2")], borderWidth: 0, borderRadius: 6 }] },
     options: {
       responsive: true, maintainAspectRatio: false, rotation: -90, circumference: 180, cutout: "78%",
-      layout: { padding: { top: 6, bottom: 0 } },
+      layout: { padding: { top: 10, left: 8, right: 8, bottom: 0 } },
       plugins: { legend: { display: false }, tooltip: { enabled: false } },
       animation: { duration: 500 },
     },
+    plugins: [thresholdTick],
   });
 
   const lineChart = new Chart($("line-chart"), {
@@ -37,7 +60,7 @@
     data: {
       labels: [],
       datasets: [
-        { label: "Temperature (C)", data: [], borderColor: cssVar("--accent"), backgroundColor: "transparent",
+        { label: "Temperature", data: [], borderColor: cssVar("--accent"), backgroundColor: "transparent",
           // tension 0: straight segments, so the line never shows values that were not measured
           borderWidth: 2, tension: 0, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: [] },
         { label: "Threshold", data: [], borderColor: cssVar("--bad"), borderWidth: 1.5, borderDash: [6, 5],
@@ -48,12 +71,13 @@
       responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
       interaction: { mode: "index", intersect: false },
       scales: {
-        y: { suggestedMin: 55, suggestedMax: 100, title: { display: true, text: "C" }, grid: { color: cssVar("--grid") } },
+        y: { suggestedMin: 55, suggestedMax: 100, grid: { color: cssVar("--grid") },
+             ticks: { callback: (v) => `${v} °C` } },
         x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
       },
       plugins: {
         legend: { position: "top", align: "end", labels: { usePointStyle: true, pointStyle: "line", pointStyleWidth: 22 } },
-        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtNum(c.parsed.y)} C` } },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtNum(c.parsed.y)} °C` } },
       },
     },
   });
@@ -94,9 +118,7 @@
     $("status-caption").textContent = caption;
     $("status-time").textContent = st ? fmtTime(st.time) : "-";
     originBadge($("status-origin-badge"), st && st.retained, !!st);
-    $("status-origin").textContent = st && st.retained
-      ? "Restored from retained message: the broker sent the stored status the moment this dashboard subscribed."
-      : st ? "Received live while subscribed." : "";
+    $("status-origin").hidden = !(st && st.retained);
   }
 
   function renderTemperature(s) {
@@ -140,7 +162,10 @@
     $("alerts-count-badge").textContent = s.alerts_total;
     $("alerts-count-badge").className = s.alerts_total ? "badge bad" : "badge neutral";
     if (!s.alerts.length) {
-      list.innerHTML = `<li class="empty">No alerts. Readings above ${fmtNum(s.config.threshold, 0)} C and Last Will messages appear here.</li>`;
+      list.innerHTML = `<li class="empty-state">
+        <span class="empty-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="empty-title">All clear</span>
+        <span class="empty-text">Readings above ${fmtNum(s.config.threshold, 0)}&nbsp;&deg;C and Last Will messages appear here.</span></li>`;
       return;
     }
     list.innerHTML = s.alerts.map((a) => `

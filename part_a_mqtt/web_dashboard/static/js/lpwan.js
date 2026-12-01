@@ -62,14 +62,16 @@
       ["Report", `${s.payload_bytes} B`, `every ${s.interval_min} min`],
       ["Battery", `${s.battery_mah.toLocaleString()} mAh`, `${s.battery_v} V lithium`],
       ["Target life", `${s.target_years} years`, `${Math.round(s.reports_per_year).toLocaleString()} reports/yr`],
-      ["LoRa SF12 airtime", `${fmtNum(d.lora.airtime_ms, 0)} ms`, `${d.lora.phy_payload} B PHY, duty ${fmtNum(d.lora.duty_cycle_pct, 3)} %`],
+      ["LoRa SF12 airtime", `${fmtNum(d.lora.airtime_ms, 0)} ms`, `${fmtNum(d.lora.duty_cycle_pct, 2)}&nbsp;% duty cycle`],
     ];
     $("scenario").innerHTML = facts.map(([l, v, sub]) =>
       `<div class="fact"><div class="fact-label">${l}</div><div class="fact-value">${v} <small>${sub}</small></div></div>`).join("");
-    $("constraints").innerHTML =
-      `<span class="badge ${s.cellular_coverage_nearby ? "ok" : "bad"}">${s.cellular_coverage_nearby ? "Cellular coverage nearby" : "No cellular coverage nearby"}</span>` +
-      (s.avoid_per_device_fees ? '<span class="badge warn">Avoid per-device fees</span>' : "") +
-      '<span class="badge neutral">Stationary devices</span>';
+    // Scenario facts, not results: neutral styling (green/red is reserved for pass/fail).
+    const chip = (text) => `<span class="chip">${text}</span>`;
+    $("constraints").innerHTML = `<span class="constraints-label">Constraints</span>` +
+      chip(s.cellular_coverage_nearby ? "Cellular coverage nearby" : "No cellular coverage nearby") +
+      (s.avoid_per_device_fees ? chip("Avoid per-device fees") : "") +
+      chip("Stationary devices");
   }
 
   function renderFormulas(d) {
@@ -133,10 +135,17 @@
     const colClass = (t) => (recoNames.has(t.name) ? "reco-col" : "");
     $("matrix-head").innerHTML = `<tr><th>Decision axis (Section 4.3)</th>${d.technologies.map((t) =>
       `<th class="${colClass(t)}"><span class="tech-name" style="justify-content:center"><span class="swatch" style="background:${t.colour}"></span>${escapeHtml(t.name)}</span></th>`).join("")}</tr>`;
-    $("matrix-body").innerHTML = d.axes.map((axis, i) => `<tr><td><strong>${escapeHtml(axis)}</strong></td>${d.technologies.map((t) => {
-      const a = t.axes[i];
-      return `<td class="${colClass(t)}" title="${escapeHtml(a.note)}">${a.ok ? yes : no}<span class="note">${escapeHtml(a.note)}</span></td>`;
-    }).join("")}</tr>`).join("") +
+    // When every technology has the same reason on an axis, show it once under the axis
+    // name instead of repeating it in each column.
+    $("matrix-body").innerHTML = d.axes.map((axis, i) => {
+      const notes = d.technologies.map((t) => t.axes[i].note);
+      const shared = notes.every((n) => n === notes[0]);
+      return `<tr><td><strong>${escapeHtml(axis)}</strong>${shared ? `<span class="note">${escapeHtml(notes[0])}</span>` : ""}</td>` +
+        d.technologies.map((t) => {
+          const a = t.axes[i];
+          return `<td class="${colClass(t)}" title="${escapeHtml(a.note)}">${a.ok ? yes : no}${shared ? "" : `<span class="note">${escapeHtml(a.note)}</span>`}</td>`;
+        }).join("") + "</tr>";
+    }).join("") +
       `<tr><td><strong>Overall</strong></td>${d.technologies.map((t) => `<td class="${colClass(t)}">${okBadge(t.overall)}</td>`).join("")}</tr>`;
   }
 

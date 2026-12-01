@@ -4,12 +4,12 @@
 <div class="page-head">
   <div>
     <h1>LPWAN Comparison</h1>
-    <p>Part B - procedure steps 11 to 14. Every number is computed by <code>link_budget_compare.py</code>; assumptions in <code>assumptions.md</code>.</p>
+    <p>Part B &middot; procedure steps 11&ndash;14 &middot; every number is computed by <code>link_budget_compare.py</code> &middot; assumptions in <code>assumptions.md</code></p>
   </div>
 </div>
 
 <section class="grid">
-  <article class="card span-5">
+  <article class="card span-5 card-flex">
     <div class="card-head">
       <div>
         <h2 class="card-title">Scenario</h2>
@@ -35,7 +35,12 @@
         <span id="n-value" class="n-value">{{ "%.1f"|format(baseline_n) }}</span>
       </div>
       <input id="n-slider" type="range" min="{{ slider_min }}" max="{{ slider_max }}" step="0.1" value="{{ baseline_n }}" aria-describedby="n-scale">
-      <div id="n-scale" class="range-scale"><span>{{ slider_min }} near line-of-sight</span><span>{{ baseline_n }} open rural (brief)</span><span>{{ slider_max }} dense clutter</span></div>
+      {% set base_pct = (baseline_n - slider_min) / (slider_max - slider_min) * 100 %}
+      <div id="n-scale" class="range-scale">
+        <span class="rs-start">{{ slider_min }}<br><span class="faint">near line-of-sight</span></span>
+        <span class="rs-mid" style="left: {{ '%.2f'|format(base_pct) }}%">{{ baseline_n }}<br><span class="faint">open rural (brief)</span></span>
+        <span class="rs-end">{{ slider_max }}<br><span class="faint">dense clutter</span></span>
+      </div>
     </div>
     <div class="control">
       <div class="control-row">
@@ -47,10 +52,11 @@
         <button id="reset" class="btn" type="button">Reset to brief</button>
       </div>
     </div>
-    <div class="control">
-      <div class="formula">MCL = P<sub>tx</sub> - receiver sensitivity</div>
-      <div class="formula" id="pl-formula">PL(d) = PL(d<sub>0</sub>) + 10 &middot; n &middot; log<sub>10</sub>(d / d<sub>0</sub>)</div>
-      <div class="formula">margin = MCL - PL(d)&nbsp;&nbsp;&nbsp; battery (years) = capacity / (mAh per cycle &times; reports per year)</div>
+    <div class="control formulas">
+      <div class="formula"><span class="f-label">Coupling loss</span><span>MCL = P<sub>tx</sub> &minus; receiver sensitivity</span></div>
+      <div class="formula"><span class="f-label">Path loss</span><span id="pl-formula">PL(d) = PL(d<sub>0</sub>) + 10 &middot; n &middot; log<sub>10</sub>(d / d<sub>0</sub>)</span></div>
+      <div class="formula"><span class="f-label">Margin</span><span>margin = MCL &minus; PL(d)</span></div>
+      <div class="formula"><span class="f-label">Battery</span><span>years = capacity / (mAh per cycle &times; reports per year)</span></div>
     </div>
   </article>
 </section>
@@ -115,7 +121,7 @@
         <tbody id="matrix-body"></tbody>
       </table>
     </div>
-    <p class="faint" style="font-size:12.5px;margin:12px 0 0">The six decision axes of Section 4.3, judged for this scenario. A cross on any axis rules a technology out.</p>
+    <p class="footnote">The six decision axes of Section 4.3, judged for this scenario. A cross on any axis rules a technology out.</p>
   </article>
 </section>
 {% endblock %}

@@ -217,8 +217,8 @@ class MqttBridge:
                 self._live_readings += 1
                 self._last_live_time = stamp
         if value > self.threshold and not retained:
-            self._add_alert("high", f"{topic} = {value:.1f} C",
-                            f"exceeds threshold {self.threshold:.1f} C", topic, stamp)
+            self._add_alert("high", f"{topic} = {value:.1f} °C",
+                            f"above the {self.threshold:.0f} °C threshold", topic, stamp)
 
     def _add_alert(self, level: str, title: str, detail: str, topic: str, stamp: str) -> None:
         self._alerts_total += 1

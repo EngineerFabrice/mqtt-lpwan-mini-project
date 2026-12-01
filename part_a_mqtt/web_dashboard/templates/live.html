@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>Live Monitor</h1>
-    <p>Part A - procedure steps 8 to 10. Subscribed to <code>factory/#</code> at QoS 1; threshold {{ "%.1f"|format(threshold) }} C.</p>
+    <p>Part A &middot; procedure steps 8&ndash;10 &middot; subscribed to <code>factory/#</code> at QoS 1 &middot; alert threshold {{ "%.0f"|format(threshold) }}&nbsp;&deg;C</p>
   </div>
   <button id="resubscribe" class="btn" type="button" title="Subscribe again: the broker re-sends every retained message, as it would to a late-joining subscriber">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
@@ -28,7 +28,7 @@
       </span>
       <div>
         <div id="status-text" class="status-text">UNKNOWN</div>
-        <div id="status-caption" class="faint" style="font-size:12.5px;margin-top:4px">Waiting for the first status message</div>
+        <div id="status-caption" class="status-caption">Waiting for the first status message</div>
       </div>
     </div>
     <dl class="kv">
@@ -36,7 +36,10 @@
       <dt>Last reading</dt><dd id="last-reading-age">-</dd>
       <dt>Client ID</dt><dd><code>line3-temp-sensor</code></dd>
     </dl>
-    <p id="status-origin" class="origin faint" style="font-size:12.5px;margin-bottom:0"></p>
+    <p id="status-origin" class="note-box" hidden>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      <span>The broker sent its stored (retained) status the moment this dashboard subscribed.</span>
+    </p>
   </article>
 
   <!-- Gauge -->
@@ -51,26 +54,30 @@
     <div class="gauge-wrap">
       <canvas id="gauge" aria-label="Temperature gauge" role="img"></canvas>
       <div class="gauge-center">
-        <span id="gauge-value" class="gauge-value">--</span><span class="gauge-unit"> C</span>
-        <div id="gauge-caption" class="faint" style="font-size:12.5px">waiting for data</div>
+        <span id="gauge-value" class="gauge-value">--</span><span class="gauge-unit">&deg;C</span>
+        <div id="gauge-caption" class="gauge-caption">waiting for data</div>
       </div>
     </div>
-    <div class="gauge-scale"><span>50</span><span>threshold {{ "%.0f"|format(threshold) }}</span><span>100</span></div>
+    <div class="gauge-scale">
+      <span>50&nbsp;&deg;C</span>
+      <span class="gauge-legend"><span class="tick-mark" aria-hidden="true"></span>alert threshold {{ "%.0f"|format(threshold) }}&nbsp;&deg;C</span>
+      <span>100&nbsp;&deg;C</span>
+    </div>
   </article>
 
   <!-- KPIs -->
   <div class="span-4 kpis">
     <article class="card kpi">
       <div class="kpi-label">Current</div>
-      <div class="kpi-value"><span id="kpi-current">--</span> <small>C</small></div>
+      <div class="kpi-value"><span id="kpi-current">--</span><small>&deg;C</small></div>
       <div id="kpi-current-sub" class="kpi-sub">no reading yet</div>
     </article>
     <article class="card kpi">
-      <div class="kpi-label">Min / Avg / Max</div>
+      <div class="kpi-label">Session range</div>
       <div class="minmax">
-        <span><span class="faint">min</span> <b id="kpi-min">--</b></span>
-        <span><span class="faint">avg</span> <b id="kpi-avg">--</b></span>
-        <span><span class="faint">max</span> <b id="kpi-max">--</b></span>
+        <div><span class="minmax-label">min</span><span id="kpi-min" class="minmax-value">--</span></div>
+        <div><span class="minmax-label">avg</span><span id="kpi-avg" class="minmax-value">--</span></div>
+        <div><span class="minmax-label">max</span><span id="kpi-max" class="minmax-value">--</span></div>
       </div>
       <div id="kpi-count" class="kpi-sub">0 readings this session</div>
     </article>
@@ -92,7 +99,7 @@
     <div class="card-head">
       <div>
         <h2 class="card-title">Live readings</h2>
-        <div class="card-sub">Last 60 readings on line 3 - dashed line is the {{ "%.0f"|format(threshold) }} C alert threshold</div>
+        <div class="card-sub">Last 60 readings from line 3 &middot; dashed line marks the {{ "%.0f"|format(threshold) }}&nbsp;&deg;C alert threshold</div>
       </div>
       <span class="badge info">QoS 1</span>
     </div>
@@ -111,7 +118,11 @@
       <span id="alerts-count-badge" class="badge neutral">0</span>
     </div>
     <ul id="alert-list" class="alert-list">
-      <li class="empty">No alerts. Readings above {{ "%.0f"|format(threshold) }} C and Last Will messages appear here.</li>
+      <li class="empty-state">
+        <span class="empty-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="empty-title">All clear</span>
+        <span class="empty-text">Readings above {{ "%.0f"|format(threshold) }}&nbsp;&deg;C and Last Will messages appear here.</span>
+      </li>
     </ul>
   </article>
 </section>
@@ -138,7 +149,7 @@
     <div class="card-head">
       <div>
         <h2 class="card-title">How this demonstrates the brief</h2>
-        <div class="card-sub">Ticks turn green when the behaviour is observed</div>
+        <div class="card-sub">Each step turns green once it has been observed on this page</div>
       </div>
     </div>
     <ol class="steps">
@@ -146,7 +157,7 @@
         <span class="step-num">8</span>
         <div>
           <div class="step-title">Fan-out to many subscribers <span class="badge neutral step-state">waiting</span></div>
-          <div class="step-text">One publish reaches this page, <code>dashboard_subscriber.py</code> and <code>alert_subscriber.py</code> at the same time; only readings above {{ "%.0f"|format(threshold) }} C raise an alert.</div>
+          <div class="step-text">One publish reaches this page, <code>dashboard_subscriber.py</code> and <code>alert_subscriber.py</code> at the same time; only readings above {{ "%.0f"|format(threshold) }}&nbsp;&deg;C raise an alert.</div>
         </div>
       </li>
       <li id="step9" class="step">
