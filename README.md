@@ -12,6 +12,21 @@ Theory: `docs/reference/Unit4_MC.pdf` (Sections 4.2–4.4).
 
 > The brief and lecture notes are course materials and are not included in this repository.
 
+## Team — Group 3
+
+| Name | Role |
+|---|---|
+| Lucide Pascale ISINGIZWE MPUHWE | Group Leader |
+| Fabrice NDAYISABA | Technical Implementation Lead |
+| Jean de la Croix NIYONKURU | Technical Implementation Lead |
+| Fortunee SHIMWAMUBYEYI | Project presentation |
+| Lorraine MWIZA NDONGOZI | Unit 4 presentation |
+| Moise HABIMANA | Member |
+| Joseph MUGISHA | Member |
+| Pacifique CYUZUZO | Member |
+
+The full write-up is in [`docs/report.md`](docs/report.md).
+
 ## Requirements
 
 - Windows 10/11, PowerShell

@@ -33,9 +33,19 @@ import config  # noqa: E402
 import link_budget_compare as lbc  # noqa: E402
 from bridge import EventHub, MqttBridge, format_sse  # noqa: E402
 
-# Shown in the footer. Complete with every group member's full name.
-TEAM = ["Fabrice", "Croix", "Fortunee"]
-COURSE_LINE = "UR-CST Mobile Communications - Mini Project 4.1"
+# Footer. Names and roles only (no registration numbers in this public repo).
+GROUP = "Group 3"
+COURSE_LINE = "Group 3 · UR-CST Mobile Communications · Mini Project 4.1"
+TEAM = [
+    ("Lucide Pascale ISINGIZWE MPUHWE", "Group Leader"),
+    ("Fabrice NDAYISABA", "Technical Implementation Lead"),
+    ("Jean de la Croix NIYONKURU", "Technical Implementation Lead"),
+    ("Fortunee SHIMWAMUBYEYI", "Project presentation"),
+    ("Lorraine MWIZA NDONGOZI", "Unit 4 presentation"),
+    ("Moise HABIMANA", "Member"),
+    ("Joseph MUGISHA", "Member"),
+    ("Pacifique CYUZUZO", "Member"),
+]
 
 N_MIN, N_MAX = 2.0, 4.5          # accepted by the API
 SLIDER_MIN, SLIDER_MAX = 2.5, 4.0  # offered by the UI (Lab Task 6 range)
@@ -97,7 +107,7 @@ def create_app(start_mqtt: bool = True) -> Flask:
 
     @app.context_processor
     def inject_globals():
-        return {"team": TEAM, "course_line": COURSE_LINE,
+        return {"team": TEAM, "group": GROUP, "course_line": COURSE_LINE,
                 "broker": f"{config.BROKER_HOST}:{config.BROKER_PORT}"}
 
     @app.get("/")

@@ -51,8 +51,20 @@
 
   <footer>
     <div class="footer-inner">
-      <span><strong>Team:</strong> {% for member in team %}{{ member }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</span>
       <span>{{ course_line }}</span>
+      <!-- <details> gives an accessible, keyboard-operable popover without JavaScript. -->
+      <details class="team">
+        <summary>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.2A6.5 6.5 0 0 1 21.5 20"/></svg>
+          Team ({{ team | length }})
+        </summary>
+        <div class="team-pop" role="group" aria-label="{{ group }} team">
+          <div class="team-pop-title">{{ group }}</div>
+          <ul>
+            {% for name, role in team %}<li><span class="team-name">{{ name }}</span><span class="team-role">{{ role }}</span></li>{% endfor %}
+          </ul>
+        </div>
+      </details>
     </div>
   </footer>
 

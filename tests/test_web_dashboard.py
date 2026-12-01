@@ -131,7 +131,10 @@ def test_pages_render(client):
     for url in ("/", "/lpwan"):
         r = client.get(url)
         assert r.status_code == 200
-        assert b"UR-CST Mobile Communications - Mini Project 4.1" in r.data
+        text = r.data.decode()
+        assert "Group 3 · UR-CST Mobile Communications · Mini Project 4.1" in text
+        assert "Lucide Pascale ISINGIZWE MPUHWE" in text and "Group Leader" in text
+        assert text.count('class="team-name"') == 8
 
 
 def test_chart_js_is_vendored(client):
