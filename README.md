@@ -18,16 +18,16 @@ The full write-up, with recorded evidence, results and justification, is
 
 ## Team — Group 3
 
-| Name | Role |
-|---|---|
-| Lucide Pascale ISINGIZWE MPUHWE | Group Leader |
-| Fabrice NDAYISABA | Technical Implementation Lead |
-| Jean de la Croix NIYONKURU | Technical Implementation Lead |
-| Fortunee SHIMWAMUBYEYI | Project presentation |
-| Lorraine MWIZA NDONGOZI | Unit 4 presentation |
-| Moise HABIMANA | Member |
-| Joseph MUGISHA | Member |
-| Pacifique CYUZUZO | Member |
+| Name |
+|---|
+| Lucide Pascale ISINGIZWE MPUHWE |
+| Fabrice NDAYISABA |
+| Jean de la Croix NIYONKURU |
+| Fortunee SHIMWAMUBYEYI |
+| Lorraine MWIZA NDONGOZI |
+| Moise HABIMANA |
+| Joseph MUGISHA |
+| Pacifique CYUZUZO |
 
 ## Quick start (Windows, PowerShell)
 
