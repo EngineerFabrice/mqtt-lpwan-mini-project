@@ -68,7 +68,30 @@ Scripts can also be run by hand from the project root, e.g.
 
 ## Running Part B
 
-_To be completed in step 6–7._
+```powershell
+python part_b_link_budget/link_budget_compare.py              # NB-IoT, LTE-M, LoRaWAN
+python part_b_link_budget/link_budget_compare.py --redcap --sweep   # + 5G RedCap, n sweep
+```
+
+| Option | Meaning |
+|---|---|
+| `--redcap` | add 5G RedCap (Lab Task 5) |
+| `--sweep` | path-loss exponent n = 2.5, 3.0, 3.5, 4.0 (Lab Task 6) |
+| `--out DIR` | output folder (default `evidence/outputs`) |
+| `--no-save` | print only |
+
+Outputs in `evidence/outputs/` (ready to copy into the report or slides):
+
+| File | Content |
+|---|---|
+| `part_b_output.txt` | full console output; every table is valid Markdown |
+| `part_b_results.csv` | one row per technology, all numbers |
+| `chart_coverage_margin.png` | margin at 8 km per technology |
+| `chart_battery_life.png` | battery life with the 5-year target line |
+| `chart_margin_vs_n.png` | margin vs path-loss exponent (needs `--sweep`) |
+
+Every current, time and sleep value is an assumption documented with sources and confidence in
+`part_b_link_budget/assumptions.md`.
 
 ## Tests
 
