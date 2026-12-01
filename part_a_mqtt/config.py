@@ -32,6 +32,7 @@ KEEPALIVE_S = 10
 TEMPERATURE_TOPIC = "factory/line3/temperature"
 STATUS_TOPIC = "factory/line3/status"
 ALERT_SUBSCRIPTION = "factory/+/temperature"  # single-level wildcard: any line
+ALERT_STATUS_SUBSCRIPTION = "factory/+/status"  # so the alert service sees every LWT
 
 # --- Messaging ----------------------------------------------------------------
 QOS = 1  # default for every publish/subscribe in the brief

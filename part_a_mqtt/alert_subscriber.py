@@ -1,8 +1,12 @@
-"""Temperature alert service for all lines (Mini Project 4.1, step 7).
+"""Temperature alert service for all lines (Mini Project 4.1, steps 7 and 10).
 
 Subscribes at QoS 1 to the wildcard topic factory/+/temperature ("+" matches any one
 level, i.e. any production line) and prints an ALERT line only when a reading is
 above the threshold (default 90.0).
+
+It also subscribes to factory/+/status, so it receives the broker-issued LWT and
+prints "ALERT factory/<line> sensor OFFLINE" when a sensor drops ungracefully
+(step 10: both subscribers receive the LWT). "online" is logged to file only.
 
 Every received reading is still written to evidence/logs/alert_subscriber.log
 (file only, not the console), as proof that this subscriber also receives every
@@ -40,14 +44,29 @@ def on_connect(client: mqtt.Client, userdata: dict, flags, reason_code, properti
         return
     log(SOURCE, f"connected to {config.BROKER_HOST}:{config.BROKER_PORT} "
                 f"as '{config.ALERT_CLIENT_ID}'")
-    client.subscribe(userdata["topic"], qos=config.QOS)
-    log(SOURCE, f"subscribed to {userdata['topic']} (QoS {config.QOS}), "
-                f"threshold {userdata['threshold']:.1f}")
+    client.subscribe([(userdata["topic"], config.QOS),
+                      (config.ALERT_STATUS_SUBSCRIPTION, config.QOS)])
+    log(SOURCE, f"subscribed to {userdata['topic']} and {config.ALERT_STATUS_SUBSCRIPTION} "
+                f"(QoS {config.QOS}), threshold {userdata['threshold']:.1f}")
+
+
+def handle_status(topic: str, payload: str, origin: str) -> None:
+    """factory/<line>/status: alert on "offline" (the LWT), log anything else quietly."""
+    device = topic.rsplit("/", 1)[0]  # e.g. factory/line3
+    if payload.strip().lower() == config.STATUS_OFFLINE:
+        log(SOURCE, f"ALERT {device} sensor OFFLINE ({origin})")
+    else:
+        log(SOURCE, f"status {device} = {payload} ({origin})", console=False)
 
 
 def on_message(client: mqtt.Client, userdata: dict, message: mqtt.MQTTMessage) -> None:
     payload = message.payload.decode("utf-8", errors="replace")
     origin = "retained" if message.retain else "live"
+    # Status is checked first, so a broader temperature filter (e.g. factory/line3/+
+    # in Lab Task 1) never tries to parse "online"/"offline" as a number.
+    if mqtt.topic_matches_sub(config.ALERT_STATUS_SUBSCRIPTION, message.topic):
+        handle_status(message.topic, payload, origin)
+        return
     try:
         value = float(payload)
     except ValueError:
