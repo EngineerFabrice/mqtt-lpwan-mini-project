@@ -101,105 +101,159 @@ The broker fans each publish out to every matching subscription. That is the dec
 ```powershell
 python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt
 .\scripts\run_demo.ps1 -ClearRetained -ClearLogs   # dashboard, alert, then publisher, each in its own window
-# step 9: Ctrl+C in the Dashboard window, then Up arrow + Enter
+# step 9: Ctrl+C in the Dashboard window, then restart it there:
+#         & '.venv\Scripts\python.exe' 'part_a_mqtt\dashboard_subscriber.py'
 .\scripts\kill_publisher.ps1                       # step 10: hard kill
 ```
 
 ### 2.4 Evidence
 
-All excerpts below are copied unedited from `evidence/logs/`; `...` marks omitted lines.
-**[EVIDENCE TO ADD]** marks evidence that had not been recorded when this version was written.
+**Recorded run:** 1 December 2026, 16:38–16:43, on Windows 11 with Mosquitto 2.1.4 on
+`localhost:1883`. It was started with `.\scripts\run_demo.ps1 -ClearRetained -ClearLogs`, so the
+broker had no retained messages and the logs were empty.
 
-#### Normal operation (procedure step 8)
+- **Order:** the dashboard subscriber started at 16:38:56, the alert subscriber at 16:38:58, then
+  the publisher at 16:39:00.
+- **Logs:** `evidence/logs/`. All excerpts below are copied unedited; `...` marks omitted lines,
+  and `<-` notes at the end of a line are ours.
+- **Screenshots:** full-screen captures (1920 × 1080) with the three windows stacked
+  Dashboard / Alert / Sensor from top to bottom.
 
-Both subscribers receive every reading from a single publish. Only the alert subscriber reacts,
-and only when a value is above 90 °C.
-
-Recorded run on 1 December 2026, started with `run_demo.ps1 -ClearRetained -ClearLogs`: the
-subscribers started first (16:06:13 and 16:06:14), then the publisher (16:06:16).
-
-`evidence/logs/sensor_publisher.log`:
-
-```text
-2026-12-01 16:06:16.616 [sensor] LWT registered: 'offline' -> factory/line3/status (QoS 1, retain=True)
-2026-12-01 16:06:16.640 [sensor] connected to localhost:1883 as 'line3-temp-sensor' (keep-alive 10 s)
-2026-12-01 16:06:16.640 [sensor] published 'online' to factory/line3/status (retain=True)
-2026-12-01 16:06:16.644 [sensor] #1 published 92.0 to factory/line3/temperature (QoS 1, retain=True, mid=2)
-2026-12-01 16:06:21.662 [sensor] #2 published 84.2 to factory/line3/temperature (QoS 1, retain=True, mid=3)
-...
-2026-12-01 16:06:36.676 [sensor] #5 published 92.7 to factory/line3/temperature (QoS 1, retain=True, mid=6)
-2026-12-01 16:06:41.678 [sensor] #6 published 89.8 to factory/line3/temperature (QoS 1, retain=True, mid=7)
-```
-
-`evidence/logs/dashboard_subscriber.log` (every event, timestamped):
-
-```text
-2026-12-01 16:06:14.012 [dashboard] subscribed to factory/line3/temperature (QoS 1), factory/line3/status (QoS 1)
-2026-12-01 16:06:16.640 [dashboard] [LIVE]     STATUS      ONLINE   (topic factory/line3/status, QoS 1)
-2026-12-01 16:06:16.644 [dashboard] [LIVE]     TEMPERATURE 92.0 C   (topic factory/line3/temperature, QoS 1)
-2026-12-01 16:06:21.645 [dashboard] [LIVE]     TEMPERATURE 84.2 C   (topic factory/line3/temperature, QoS 1)
-2026-12-01 16:06:26.665 [dashboard] [LIVE]     TEMPERATURE 65.7 C   (topic factory/line3/temperature, QoS 1)
-2026-12-01 16:06:31.675 [dashboard] [LIVE]     TEMPERATURE 70.3 C   (topic factory/line3/temperature, QoS 1)
-2026-12-01 16:06:36.676 [dashboard] [LIVE]     TEMPERATURE 92.7 C   (topic factory/line3/temperature, QoS 1)
-2026-12-01 16:06:41.678 [dashboard] [LIVE]     TEMPERATURE 89.8 C   (topic factory/line3/temperature, QoS 1)
-```
-
-`evidence/logs/alert_subscriber.log`. The `ALERT` lines are the only ones printed on the console;
-`ok` lines are written to the file only, as proof that every reading arrived:
-
-```text
-2026-12-01 16:06:14.703 [alert] subscribed to factory/+/temperature and factory/+/status (QoS 1), threshold 90.0
-2026-12-01 16:06:16.644 [alert] ALERT factory/line3/temperature = 92.0 exceeds threshold 90.0 (live)
-2026-12-01 16:06:21.645 [alert] ok    factory/line3/temperature = 84.2 (live)
-2026-12-01 16:06:26.665 [alert] ok    factory/line3/temperature = 65.7 (live)
-2026-12-01 16:06:31.675 [alert] ok    factory/line3/temperature = 70.3 (live)
-2026-12-01 16:06:36.676 [alert] ALERT factory/line3/temperature = 92.7 exceeds threshold 90.0 (live)
-2026-12-01 16:06:41.678 [alert] ok    factory/line3/temperature = 89.8 (live)
-```
-
-Each reading reaches both subscribers in the same millisecond. Reading #6 (89.8 °C) is just
-below the threshold and correctly raises no alert.
-
-**Whole run (16:06:16 to 16:17:52):**
+**Whole run, cross-checked across the three logs:**
 
 | Check | Result |
 |---|---|
-| Readings published | 140 |
-| Received by `dashboard_subscriber.py` | 140 |
-| Received by `alert_subscriber.py` | 140 |
-| Readings above 90 °C | 25 |
-| `ALERT` lines | 25, all above 90 °C; no reading above 90 °C missed |
-| Readings in range | 60.0 to 94.9 °C, within the 60–95 °C range of the brief |
+| Readings published (two publisher runs) | 41 |
+| Received by `alert_subscriber.py` | 41 of 41 |
+| Received by `dashboard_subscriber.py` | 40 live + 1 retained. The only reading it did not receive live, #36, was published while the dashboard was stopped for step 9, and it received that reading as retained on restart. |
+| Readings above 90 °C | 2 (93.2 and 94.9) |
+| `ALERT` lines for temperature | 2, exactly those two. 90.0 °C (reading #38) correctly raised no alert, because the threshold is strictly "above". |
+| Last Will deliveries | 1 per subscriber, only after the hard kill |
 
-> **[EVIDENCE TO ADD]** Screenshot: `evidence/screenshots/partA_normal_operation.png`
-> (the three terminal windows side by side).
+#### Normal operation (procedure step 8)
+
+Both subscribers receive every reading from a single publish, in the same millisecond. Only the
+alert subscriber reacts, and only when a value is above 90 °C.
+
+![Normal operation: dashboard, alert subscriber and publisher](../evidence/screenshots/partA_normal_operation.png)
+
+*Reading #30 (93.2 °C, 16:41:25.678) appears in all three windows; the alert window shows
+nothing else on its console.*
+
+`sensor_publisher.log`:
+
+```text
+2026-12-01 16:39:00.613 [sensor] LWT registered: 'offline' -> factory/line3/status (QoS 1, retain=True)
+2026-12-01 16:39:00.618 [sensor] connected to localhost:1883 as 'line3-temp-sensor' (keep-alive 10 s)
+2026-12-01 16:39:00.618 [sensor] published 'online' to factory/line3/status (retain=True)
+2026-12-01 16:39:00.618 [sensor] #1 published 75.8 to factory/line3/temperature (QoS 1, retain=True, mid=2)
+...
+2026-12-01 16:41:20.676 [sensor] #29 published 66.9 to factory/line3/temperature (QoS 1, retain=True, mid=30)
+2026-12-01 16:41:25.678 [sensor] #30 published 93.2 to factory/line3/temperature (QoS 1, retain=True, mid=31)
+2026-12-01 16:41:30.680 [sensor] #31 published 80.4 to factory/line3/temperature (QoS 1, retain=True, mid=32)
+```
+
+`dashboard_subscriber.log`:
+
+```text
+2026-12-01 16:38:56.763 [dashboard] subscribed to factory/line3/temperature (QoS 1), factory/line3/status (QoS 1)
+2026-12-01 16:39:00.618 [dashboard] [LIVE]     STATUS      ONLINE   (topic factory/line3/status, QoS 1)
+2026-12-01 16:39:00.618 [dashboard] [LIVE]     TEMPERATURE 75.8 C   (topic factory/line3/temperature, QoS 1)
+...
+2026-12-01 16:41:20.676 [dashboard] [LIVE]     TEMPERATURE 66.9 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:41:25.678 [dashboard] [LIVE]     TEMPERATURE 93.2 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:41:30.680 [dashboard] [LIVE]     TEMPERATURE 80.4 C   (topic factory/line3/temperature, QoS 1)
+```
+
+`alert_subscriber.log`. Only `ALERT` lines are printed on the console; `ok` lines go to the file
+only, as proof that every reading arrived:
+
+```text
+2026-12-01 16:38:58.514 [alert] subscribed to factory/+/temperature and factory/+/status (QoS 1), threshold 90.0
+2026-12-01 16:39:00.618 [alert] ok    factory/line3/temperature = 75.8 (live)
+...
+2026-12-01 16:41:20.676 [alert] ok    factory/line3/temperature = 66.9 (live)
+2026-12-01 16:41:25.678 [alert] ALERT factory/line3/temperature = 93.2 exceeds threshold 90.0 (live)
+2026-12-01 16:41:30.680 [alert] ok    factory/line3/temperature = 80.4 (live)
+```
 
 #### Retained message on a late subscriber (procedure step 9)
 
-When the dashboard is restarted while the publisher keeps running, it shows the latest temperature
-and status **immediately**, marked `[RETAINED]`, without waiting for the next 5-second cycle.
+The dashboard was stopped with Ctrl+C at 16:41:52.698 while the publisher kept running. Reading
+#36 (84.0 °C) was published at 16:41:55.691 while no dashboard was connected. The dashboard was
+restarted at 16:41:56.365. **In the same millisecond as its subscription (16:41:56.373)** the
+broker delivered the stored reading 84.0 °C and the stored status ONLINE, both marked
+`[RETAINED]`. That was about 4.3 s before the next reading (#37 at 16:42:00.693).
 
-> **[EVIDENCE TO ADD]** excerpt from `evidence/logs/dashboard_subscriber.log` showing the second
-> `===== dashboard_subscriber started … =====` block followed at once by two `[RETAINED]` lines.
-> Screenshot: `evidence/screenshots/partA_retained_restart.png`.
+![Retained message: restarted dashboard receives the last temperature and status at once](../evidence/screenshots/partA_retained_restart.png)
 
-What to look for: the `[RETAINED]` lines carry a timestamp within milliseconds of `subscribed to`.
-The next `[LIVE]` reading arrives up to 5 s later.
+`dashboard_subscriber.log`:
+
+```text
+2026-12-01 16:41:50.689 [dashboard] [LIVE]     TEMPERATURE 88.7 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:41:52.698 [dashboard] Ctrl+C received, disconnecting
+2026-12-01 16:41:52.698 [dashboard] disconnected: Normal disconnection
+
+===== dashboard_subscriber started 2026-12-01 16:41:56.365 =====
+2026-12-01 16:41:56.373 [dashboard] connected to localhost:1883 as 'line3-dashboard'
+2026-12-01 16:41:56.373 [dashboard] subscribed to factory/line3/temperature (QoS 1), factory/line3/status (QoS 1)
+2026-12-01 16:41:56.373 [dashboard] [RETAINED] TEMPERATURE 84.0 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:41:56.373 [dashboard] [RETAINED] STATUS      ONLINE   (topic factory/line3/status, QoS 1)
+2026-12-01 16:42:00.693 [dashboard] [LIVE]     TEMPERATURE 94.9 C   (topic factory/line3/temperature, QoS 1)
+```
+
+`sensor_publisher.log` (the reading the dashboard missed while it was stopped):
+
+```text
+2026-12-01 16:41:55.691 [sensor] #36 published 84.0 to factory/line3/temperature (QoS 1, retain=True, mid=37)
+```
+
+Because every reading is retained (§2.5), the restarted dashboard received the **latest** value,
+exactly the one it had missed, not a stale first reading.
 
 #### Last Will on an ungraceful disconnect (procedure step 10)
 
-`kill_publisher.ps1` force-kills the publisher, so it never sends an MQTT DISCONNECT. The broker
-publishes the retained `offline` LWT on its behalf, and both subscribers receive it although the
-publisher sent nothing.
+`kill_publisher.ps1` force-killed the publisher, so it never sent an MQTT DISCONNECT. The broker
+published the retained `offline` Last Will on its behalf, and **both** subscribers received it
+8 ms after the kill command, although the publisher sent nothing.
 
-> **[EVIDENCE TO ADD]** the kill time printed by `kill_publisher.ps1`, then the
-> `[LIVE] STATUS OFFLINE` line from `dashboard_subscriber.log` and the
-> `ALERT factory/line3 sensor OFFLINE` line from `alert_subscriber.log`.
-> Screenshot: `evidence/screenshots/partA_lwt.png`.
+![Last Will: OFFLINE in both subscriber windows after the hard kill](../evidence/screenshots/partA_lwt.png)
 
-During development the LWT reached both subscribers about 20–80 ms after the kill (see §2.5 for
-why it was not 15 s). A clean Ctrl+C on the publisher, by contrast, produced no `offline`
-message, which matches the Expected Observations.
+```text
+2026-12-01 16:42:10.694  sensor_publisher.py hard-killed (no MQTT DISCONNECT sent).        <- kill_publisher.ps1
+2026-12-01 16:42:10.696 [sensor] #39 published 64.4 to factory/line3/temperature (QoS 1, retain=True, mid=40)   <- last line, no disconnect
+2026-12-01 16:42:10.702 [dashboard] [LIVE]     STATUS      OFFLINE   (topic factory/line3/status, QoS 1)
+2026-12-01 16:42:10.702 [alert] ALERT factory/line3 sensor OFFLINE (live)
+```
+
+The kill timestamp is taken just before the processes are stopped, so reading #39 still went out
+2 ms later, while the kill was taking effect. The publisher log ends there with no
+`clean disconnect` line, and its window drops straight to the prompt. The Last Will arrived after
+8 ms, not after the 15 s keep-alive timeout; §2.5 explains why on Windows.
+
+#### Clean disconnect: no Last Will (Expected Observations)
+
+As a control, the publisher was restarted and then stopped with a clean Ctrl+C, which sends an
+MQTT DISCONNECT. The broker discarded the Last Will: **no `offline` reached either subscriber**
+during the following 8 s, or until both subscribers were stopped 24 s later. The status stays
+`online`.
+
+![Clean disconnect: no OFFLINE in either subscriber](../evidence/screenshots/partA_clean_disconnect.png)
+
+```text
+2026-12-01 16:42:33.707 [sensor] published 'online' to factory/line3/status (retain=True)
+2026-12-01 16:42:38.710 [sensor] #2 published 76.9 to factory/line3/temperature (QoS 1, retain=True, mid=3)
+2026-12-01 16:42:38.710 [dashboard] [LIVE]     TEMPERATURE 76.9 C   (topic factory/line3/temperature, QoS 1)
+2026-12-01 16:42:38.710 [alert] ok    factory/line3/temperature = 76.9 (live)
+2026-12-01 16:42:40.305 [sensor] Ctrl+C received
+2026-12-01 16:42:40.305 [sensor] clean disconnect -> broker will NOT publish the LWT
+2026-12-01 16:42:40.306 [sensor] disconnected: Normal disconnection
+2026-12-01 16:43:04.936 [dashboard] Ctrl+C received, disconnecting   <- next dashboard line: no OFFLINE in between
+2026-12-01 16:43:07.955 [alert] Ctrl+C received, disconnecting       <- next alert line: no OFFLINE in between
+```
+
+Together, the last two subsections reproduce the Expected Observation that an ungraceful
+termination triggers the Last Will, while a clean disconnect does not.
 
 #### Web dashboard (optional extra)
 

@@ -80,7 +80,10 @@ Start-DemoWindow 'MQTT 3 - Sensor publisher'     'sensor_publisher.py'
 
 Write-Host ''
 Write-Host 'Demo running. Next steps:'
-Write-Host '  Retained (step 9): in the Dashboard window press Ctrl+C, then run it again'
-Write-Host '                     (Up arrow + Enter). The latest reading and status appear at once.'
+# Note: the scripts were started with -Command, so their command is not in the window's
+# history; Up arrow does not bring it back. Print the exact command to type instead.
+Write-Host '  Retained (step 9): in the Dashboard window press Ctrl+C, then type:'
+Write-Host "                     & '.venv\Scripts\python.exe' 'part_a_mqtt\dashboard_subscriber.py'"
+Write-Host '                     The latest reading and status appear at once, marked [RETAINED].'
 Write-Host '  LWT (step 10):     .\scripts\kill_publisher.ps1'
 Write-Host '                     Both subscriber windows receive "offline".'

@@ -72,7 +72,7 @@ One command opens the three scripts in separate windows, subscribers first:
 | Demo | What to do | What you see |
 |---|---|---|
 | Normal operation (step 8) | nothing | Dashboard prints every reading; the alert window prints only `ALERT` lines (> 90.0) |
-| Retained message (step 9) | Ctrl+C in the Dashboard window, then Up arrow + Enter | `[RETAINED]` latest temperature and status appear immediately |
+| Retained message (step 9) | Ctrl+C in the Dashboard window, then run `& '.venv\Scripts\python.exe' 'part_a_mqtt\dashboard_subscriber.py'` in it | `[RETAINED]` latest temperature and status appear immediately |
 | LWT (step 10) | `.\scripts\kill_publisher.ps1` | Dashboard shows `STATUS OFFLINE` and the alert window shows `ALERT factory/line3 sensor OFFLINE`, both published by the broker |
 
 Each script appends its output to `evidence/logs/<script>.log`. The alert subscriber also logs
