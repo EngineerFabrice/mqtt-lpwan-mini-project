@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -173,14 +174,59 @@ def print_lora_checks(out: Report) -> None:
     out()
 
 
+def compare(exponent: float | None = None, include_redcap: bool = False) -> list[Result]:
+    """Evaluate the technologies for the scenario; `exponent` overrides n (Lab Task 6)."""
+    model = MODEL if exponent is None else replace(MODEL, exponent=exponent)
+    techs = [NB_IOT, LTE_M, LORAWAN] + ([REDCAP] if include_redcap else [])
+    return [evaluate(t, SCENARIO, model) for t in techs]
+
+
+def requirement_checks(result: Result, scenario: Scenario = SCENARIO) -> dict[str, bool]:
+    """The four pass/fail checks behind the recommendation (used by the CLI and the web UI)."""
+    t = result.tech
+    return {
+        "margin": result.meets_coverage,
+        "battery": result.meets_battery,
+        "network_exists": (not t.needs_cellular_coverage) or scenario.cellular_coverage_nearby,
+        "no_device_fee": (not t.per_device_fee) or (not scenario.avoid_per_device_fees),
+    }
+
+
+DECISION_AXES = ("Data rate", "Range & coverage", "Battery life", "Mobility",
+                 "Infrastructure ownership", "Cost per device")
+
+
+def decision_axes(result: Result, scenario: Scenario = SCENARIO) -> list[dict]:
+    """The six Section 4.3 axes for one technology in this scenario: ok flag + short reason."""
+    c = requirement_checks(result, scenario)
+    t = result.tech
+    bits_per_s = scenario.payload_bytes * 8 / scenario.report_interval_s
+    return [
+        {"axis": "Data rate", "ok": True,
+         "note": f"{scenario.payload_bytes} B every {scenario.report_interval_s / 60:g} min "
+                 f"(~{bits_per_s:.2f} bit/s) is trivial for every option"},
+        {"axis": "Range & coverage", "ok": c["margin"],
+         "note": f"{result.margin_db:+.1f} dB margin at {scenario.max_distance_km:g} km"},
+        {"axis": "Battery life", "ok": c["battery"],
+         "note": f"{result.years:.1f} years vs {scenario.target_years:g}-year target"},
+        {"axis": "Mobility", "ok": True,
+         "note": "Sensors are stationary, so handover support is not needed"},
+        {"axis": "Infrastructure ownership", "ok": c["network_exists"],
+         "note": ("Farm installs and owns its gateways" if not t.needs_cellular_coverage
+                  else "Needs an operator cell site; there is no cellular coverage nearby")},
+        {"axis": "Cost per device", "ok": c["no_device_fee"],
+         "note": ("One-off gateway cost, no per-device fee" if not t.per_device_fee
+                  else f"Recurring carrier subscription x {scenario.devices} devices")},
+    ]
+
+
 def print_decision(out: Report, results: list[Result]) -> list[str]:
-    s = SCENARIO
     out("4) REQUIREMENT CHECK (numbers + Section 4.3 decision axes)")
     rows, passing = [], []
     for r in results:
-        coverage_ok = (not r.tech.needs_cellular_coverage) or s.cellular_coverage_nearby
-        fees_ok = (not r.tech.per_device_fee) or (not s.avoid_per_device_fees)
-        checks = [r.meets_coverage, r.meets_battery, coverage_ok, fees_ok]
+        c = requirement_checks(r)
+        coverage_ok, fees_ok = c["network_exists"], c["no_device_fee"]
+        checks = list(c.values())
         if all(checks):
             passing.append(r.tech.name)
         rows.append([r.tech.name, yes_no(r.meets_coverage), yes_no(r.meets_battery),
@@ -363,8 +409,8 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def main(argv=None) -> int:
     args = parse_args(argv)
-    techs = [NB_IOT, LTE_M, LORAWAN] + ([REDCAP] if args.redcap else [])
-    results = [evaluate(t, SCENARIO, MODEL) for t in techs]
+    results = compare(include_redcap=args.redcap)
+    techs = [r.tech for r in results]
 
     out = Report()
     print_inputs(out, techs)
