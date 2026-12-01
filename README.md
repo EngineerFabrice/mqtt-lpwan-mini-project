@@ -10,6 +10,8 @@ CE80762 Mobile Communications, Unit 4.
 Assignment brief: `docs/reference/MC_MP_Unit4.pdf` (Mini Project 4.1).
 Theory: `docs/reference/Unit4_MC.pdf` (Sections 4.2–4.4).
 
+> The brief and lecture notes are course materials and are not included in this repository.
+
 ## Requirements
 
 - Windows 10/11, PowerShell
@@ -46,7 +48,23 @@ docs/                 reference PDFs, demo guide and the report
 
 ## Running Part A
 
-_To be completed in step 3–5._
+One command opens the three scripts in separate windows, subscribers first:
+
+```powershell
+.\scripts\run_demo.ps1 -ClearRetained -ClearLogs
+```
+
+| Demo | What to do | What you see |
+|---|---|---|
+| Normal operation (step 8) | nothing | Dashboard prints every reading; the alert window prints only `ALERT` lines (> 90.0) |
+| Retained message (step 9) | Ctrl+C in the Dashboard window, then Up arrow + Enter | `[RETAINED]` latest temperature and status appear immediately |
+| LWT (step 10) | `.\scripts\kill_publisher.ps1` | Dashboard shows `STATUS OFFLINE`, published by the broker |
+
+Each script appends its output to `evidence/logs/<script>.log`. The alert subscriber also logs
+every non-alert reading to its file (not the console) as proof it receives every reading.
+
+Scripts can also be run by hand from the project root, e.g.
+`python part_a_mqtt/sensor_publisher.py --help`.
 
 ## Running Part B
 

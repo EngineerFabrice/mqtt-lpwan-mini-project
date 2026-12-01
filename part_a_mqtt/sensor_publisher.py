@@ -72,6 +72,7 @@ def read_temperature() -> float:
 
 def main() -> int:
     args = parse_args()
+    config.open_log("sensor_publisher")
 
     client = config.make_client(config.SENSOR_CLIENT_ID)
     connected = threading.Event()
